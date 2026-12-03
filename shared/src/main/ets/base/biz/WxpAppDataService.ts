@@ -16,6 +16,7 @@ import { WxpMessageListMessage } from '../../page/messagelist/WxpMessageListBean
  * 对应 KMP WxpAppDataService.kt
  */
 export class WxpAppDataService {
+  private static loginInfoRefresh: Promise<WxpLoginInfo | null> = Promise.resolve(null);
   private static readonly MessageListCacheKey = 'WxpMessageList_MessageSaveCacheKey';
   private static readonly SaveLoginInfoKey = 'SaveLoginInfoKey';
   private static readonly PushTokenKey = 'PushTokenKey';
@@ -160,15 +161,35 @@ export class WxpAppDataService {
     }
     (async () => {
       try {
-        const result = await WxpApiService.getUserDeviceInfo();
-        if (result) {
-          WxpAppDataService.saveLoginInfo(createWxpLoginInfoFromResp(result));
+        if (await WxpAppDataService.refreshLoginInfo()) {
           WxpLogUtils.i('WxPusher', '补全用户数据完成');
         }
       } catch (e) {
         WxpLogUtils.e('WxPusher', '补全用户数据失败', e as Error);
       }
     })();
+  }
+
+  /** 从服务器刷新并持久化当前设备的登录信息。 */
+  static refreshLoginInfo(): Promise<WxpLoginInfo | null> {
+    const refresh = (): Promise<WxpLoginInfo | null> => WxpAppDataService.fetchAndSaveLoginInfo();
+    WxpAppDataService.loginInfoRefresh = WxpAppDataService.loginInfoRefresh.then(refresh, refresh);
+    return WxpAppDataService.loginInfoRefresh;
+  }
+
+  private static async fetchAndSaveLoginInfo(): Promise<WxpLoginInfo | null> {
+    const previous = WxpAppDataService.getLoginInfo();
+    if (!previous?.deviceToken) {
+      return null;
+    }
+    const response = await WxpApiService.getUserDeviceInfo();
+    const current = WxpAppDataService.getLoginInfo();
+    if (!current || current.deviceToken !== previous.deviceToken || response?.deviceToken !== previous.deviceToken) {
+      return null;
+    }
+    const updated = createWxpLoginInfoFromResp(response);
+    WxpAppDataService.saveLoginInfo(updated);
+    return updated;
   }
 
   static getLoginInfo(): WxpLoginInfo | null {
