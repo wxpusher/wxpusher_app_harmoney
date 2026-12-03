@@ -19,7 +19,6 @@ import { WxpJumpPageUtils } from '../../common/WxpJumpPageUtils';
 @Component
 export struct ProfileTab {
   @State private uid: string = '';
-  @State private spt: string = '';
   @State private appVersion: string = '';
 
   // ── 生命周期 ──
@@ -27,7 +26,6 @@ export struct ProfileTab {
   aboutToAppear(): void {
     const loginInfo = WxpAppDataService.getLoginInfo();
     this.uid = loginInfo?.uid ?? '';
-    this.spt = loginInfo?.spt ?? '';
     this.appVersion = WxpBaseInfoService.getAppVersionName();
   }
 
@@ -87,7 +85,7 @@ export struct ProfileTab {
     }
   }
 
-  // ── 中间省略（用于 UID/SPT 等长串）──
+  // ── 中间省略（用于 UID 等长串）──
 
   private midEllipsis(text: string): string {
     const maxLen = 20;
@@ -204,9 +202,9 @@ export struct ProfileTab {
             .width('100%')
             .onClick(() => { this.copyToClipboard(this.uid, 'UID复制成功'); })
 
-            Column() { this.ItemRow('SPT', this.spt.length > 0 ? this.midEllipsis(this.spt) : '未登录', true) }
+            Column() { this.ItemRow('SPT', '查看和管理', true) }
             .width('100%')
-            .onClick(() => { this.copyToClipboard(this.spt, 'SPT复制成功'); })
+            .onClick(() => { this.openUrl(`${WxpConfig.appFeUrl}/app/#/spt`); })
 
             Column() { this.ItemRow('账号信息', '管理账号', true) }
             .width('100%')
