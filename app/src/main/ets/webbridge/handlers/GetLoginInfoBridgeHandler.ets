@@ -12,7 +12,7 @@ class GetLoginInfoBridgeHandlerImpl implements BridgeActionHandler {
         if (info === null) {
           emitter.sendBridgeCallback(request.callbackId, false, undefined, '刷新登录资料失败，请重试');
         } else {
-          this.sendLoginInfo(request, emitter);
+          emitter.sendBridgeCallback(request.callbackId, true);
         }
       }).catch(() => {
         emitter.sendBridgeCallback(request.callbackId, false, undefined, '刷新登录资料失败，请重试');
