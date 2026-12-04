@@ -16,7 +16,6 @@ import { WxpMessageListMessage } from '../../page/messagelist/WxpMessageListBean
  * 对应 KMP WxpAppDataService.kt
  */
 export class WxpAppDataService {
-  private static loginInfoRefresh: Promise<WxpLoginInfo | null> = Promise.resolve(null);
   private static readonly MessageListCacheKey = 'WxpMessageList_MessageSaveCacheKey';
   private static readonly SaveLoginInfoKey = 'SaveLoginInfoKey';
   private static readonly PushTokenKey = 'PushTokenKey';
@@ -171,13 +170,7 @@ export class WxpAppDataService {
   }
 
   /** 从服务器刷新并持久化当前设备的登录信息。 */
-  static refreshLoginInfo(): Promise<WxpLoginInfo | null> {
-    const refresh = (): Promise<WxpLoginInfo | null> => WxpAppDataService.fetchAndSaveLoginInfo();
-    WxpAppDataService.loginInfoRefresh = WxpAppDataService.loginInfoRefresh.then(refresh, refresh);
-    return WxpAppDataService.loginInfoRefresh;
-  }
-
-  private static async fetchAndSaveLoginInfo(): Promise<WxpLoginInfo | null> {
+  static async refreshLoginInfo(): Promise<WxpLoginInfo | null> {
     const previous = WxpAppDataService.getLoginInfo();
     if (!previous?.deviceToken) {
       return null;
