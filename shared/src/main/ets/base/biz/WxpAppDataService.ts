@@ -171,13 +171,11 @@ export class WxpAppDataService {
 
   /** 从服务器刷新并持久化当前设备的登录信息。 */
   static async refreshLoginInfo(): Promise<WxpLoginInfo | null> {
-    const previous = WxpAppDataService.getLoginInfo();
-    if (!previous?.deviceToken) {
+    if (!WxpAppDataService.getLoginInfo()?.deviceToken) {
       return null;
     }
     const response = await WxpApiService.getUserDeviceInfo();
-    const current = WxpAppDataService.getLoginInfo();
-    if (!current || current.deviceToken !== previous.deviceToken || response?.deviceToken !== previous.deviceToken) {
+    if (!response) {
       return null;
     }
     const updated = createWxpLoginInfoFromResp(response);
