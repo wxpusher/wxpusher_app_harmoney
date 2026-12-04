@@ -45,6 +45,7 @@ export class WxpWebBridgeManager {
     this.registerHandler('payRequest', true, PayRequestBridgeHandler);
     this.registerHandler('openUrl', false, OpenUrlBridgeHandler);
     this.registerHandler('getLoginInfo', true, GetLoginInfoBridgeHandler);
+    this.registerHandler('refreshLoginInfo', true, GetLoginInfoBridgeHandler);
     this.registerHandler('getEnvBaseUrl', true, WxpGetEnvBaseUrlBridgeHandler);
     this.registerHandler('showToast', true, ShowToastBridgeHandler);
     this.registerHandler('setWebOptionMenu', true, SetWebOptionMenuBridgeHandler);
