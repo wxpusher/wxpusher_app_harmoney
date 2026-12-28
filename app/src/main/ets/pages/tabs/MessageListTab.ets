@@ -1,4 +1,4 @@
-import { router } from '@kit.ArkUI';
+import { KeyboardAvoidMode, router } from '@kit.ArkUI';
 import { vibrator } from '@kit.SensorServiceKit';
 import { inputMethod } from '@kit.IMEKit';
 import { notificationManager } from '@kit.NotificationKit';
@@ -44,6 +44,7 @@ export struct MessageListTab {
   // ── 搜索栏 ──
   @State searchKey: string = '';
   @State showSearchCancel: boolean = false;
+  private previousKeyboardMode: KeyboardAvoidMode | undefined = undefined;
 
   // ── 通知/检查原因 Banner ──
   @State notePermissionVisible: boolean = false;
@@ -129,6 +130,7 @@ export struct MessageListTab {
   }
 
   aboutToDisappear(): void {
+    this.restoreKeyboardMode();
     this.presenter?.onDestroy();
     this.presenter = null;
     emitter.off(WxpPushEventId.NEW_MESSAGE);
@@ -194,6 +196,16 @@ export struct MessageListTab {
       this.presenter?.fetchListBanner();
       this.presenter?.recheckCodeWordMatch();
       this.refreshNotePermissionBanner();
+    } else {
+      this.restoreKeyboardMode();
+    }
+  }
+
+  // 避让策略属于整个窗口，离开搜索框时恢复，避免影响其他标签和网页。
+  private restoreKeyboardMode(): void {
+    if (this.previousKeyboardMode !== undefined) {
+      this.getUIContext().setKeyboardAvoidMode(this.previousKeyboardMode);
+      this.previousKeyboardMode = undefined;
     }
   }
 
@@ -843,9 +855,16 @@ export struct MessageListTab {
                 inputMethod.getController().stopInputSession();
                 return;
               }
+              // 按键盘上方的可用高度重新布局，让空状态的两个入口都可见。
+              const context = this.getUIContext();
+              if (this.previousKeyboardMode === undefined) {
+                this.previousKeyboardMode = context.getKeyboardAvoidMode();
+                context.setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+              }
               this.showSearchCancel = true;
             })
             .onBlur(() => {
+              this.restoreKeyboardMode();
               this.showSearchCancel = false;
             })
         }
