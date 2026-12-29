@@ -21,6 +21,32 @@ import {
   WxpToastUtils,
 } from '@wxpusher/shared';
 
+class MessageDataSource implements IDataSource {
+  private messages: WxpMessageListMessage[] = [];
+  private listeners: Set<DataChangeListener> = new Set<DataChangeListener>();
+
+  totalCount(): number {
+    return this.messages.length;
+  }
+
+  getData(index: number): WxpMessageListMessage {
+    return this.messages[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    this.listeners.add(listener);
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    this.listeners.delete(listener);
+  }
+
+  reload(messages: WxpMessageListMessage[]): void {
+    this.messages = messages;
+    this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded());
+  }
+}
+
 // ─────────────────────────────────────────────────────────
 // 消息列表 Tab（对齐 Android MessageListFragment）
 // ─────────────────────────────────────────────────────────
@@ -31,7 +57,8 @@ export struct MessageListTab {
   @Prop @Watch('onTabIndexChanged') currentTabIndex: number = 0;
 
   // ── 列表数据 ──
-  @State messageList: WxpMessageListMessage[] = [];
+  @State @Watch('onMessageListChanged') messageList: WxpMessageListMessage[] = [];
+  private messageDataSource: MessageDataSource = new MessageDataSource();
   @State isRefreshing: boolean = false;
   @State isEmpty: boolean = false;
   @State hasMore: boolean = true;
@@ -204,6 +231,10 @@ export struct MessageListTab {
     this.hasMore = hasMore;
   }
 
+  private onMessageListChanged(): void {
+    this.messageDataSource.reload(this.messageList);
+  }
+
   onMessageList(data: WxpMessageListMessage[]): void {
     this.messageList = data;
     this.isEmpty = data.length === 0;
@@ -266,7 +297,7 @@ export struct MessageListTab {
     if (urlString.length > 0) {
       WxpJumpPageUtils.jumpToWebUrl(urlString);
       // 本地标记已读（与 Android 一致：不调用网络接口，直接改内存并通知刷新）
-      // 创建新对象而非原地修改，确保 ArkUI ForEach key（messageId_read）检测到变化并重渲染
+      // 创建新对象并替换数组，让 LazyForEach 按 messageId_read 更新已读状态
       if (!message.read) {
         this.messageList = this.messageList.map((m: WxpMessageListMessage) => {
           if (m.messageId !== message.messageId) {
@@ -789,8 +820,8 @@ export struct MessageListTab {
         Stack() {
           // 消息列表（对齐 Android RecyclerView + SmartRefreshLayout）
           List() {
-            ForEach(
-              this.messageList,
+            LazyForEach(
+              this.messageDataSource,
               (message: WxpMessageListMessage) => {
                 ListItem() {
                   this.MessageItemView(message)
