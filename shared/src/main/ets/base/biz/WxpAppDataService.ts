@@ -160,15 +160,27 @@ export class WxpAppDataService {
     }
     (async () => {
       try {
-        const result = await WxpApiService.getUserDeviceInfo();
-        if (result) {
-          WxpAppDataService.saveLoginInfo(createWxpLoginInfoFromResp(result));
+        if (await WxpAppDataService.refreshLoginInfo()) {
           WxpLogUtils.i('WxPusher', '补全用户数据完成');
         }
       } catch (e) {
         WxpLogUtils.e('WxPusher', '补全用户数据失败', e as Error);
       }
     })();
+  }
+
+  /** 从服务器刷新并持久化当前设备的登录信息。 */
+  static async refreshLoginInfo(): Promise<WxpLoginInfo | null> {
+    if (!WxpAppDataService.getLoginInfo()?.deviceToken) {
+      return null;
+    }
+    const response = await WxpApiService.getUserDeviceInfo();
+    if (!response) {
+      return null;
+    }
+    const updated = createWxpLoginInfoFromResp(response);
+    WxpAppDataService.saveLoginInfo(updated);
+    return updated;
   }
 
   static getLoginInfo(): WxpLoginInfo | null {

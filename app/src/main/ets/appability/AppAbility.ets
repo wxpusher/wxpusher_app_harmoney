@@ -13,6 +13,7 @@ import {
   WxpAppDataService,
   AppFeVersionManager,
   WxpVersionCheckManager,
+  WxpSubscribeLinkManager,
 } from '@wxpusher/shared';
 import { WxpAppMarketNavigatorImpl } from '../common/WxpAppMarketNavigatorImpl';
 import { WxpSaveServiceImpl } from '../common/WxpSaveServiceImpl';
@@ -22,6 +23,8 @@ import { WxpToastUtilsImpl } from '../common/WxpToastUtilsImpl';
 import { WxpDialogUtilsImpl } from '../common/WxpDialogUtilsImpl';
 import { WxpAppPageServiceImpl } from '../common/WxpAppPageServiceImpl';
 import { WxpPushManager } from '../push/WxpPushManager';
+import { WxpPushEventId } from '../push/WxpPushEventId';
+import { emitter } from '@kit.BasicServicesKit';
 
 const DOMAIN = 0x0000;
 const TAG = 'WxPusher';
@@ -77,6 +80,9 @@ export default class AppAbility extends UIAbility {
     // 12. 处理通知点击冷启动携带的 pushUrl（对应 Android 通知 Intent 中的 url 参数）
     AppAbility.handlePushWant(want);
 
+    // 12.1 统一订阅链接拉起（App Linking / scheme），由消息列表页（登录后）打开
+    AppAbility.handleSubscribeWant(want);
+
     // 13. 注入版本升级检测的应用市场跳转实现（对应 Android AppMarketNavigator）
     WxpVersionCheckManager.setNavigator(new WxpAppMarketNavigatorImpl());
 
@@ -92,6 +98,20 @@ export default class AppAbility extends UIAbility {
     WxpWeixinOpenManager.handleWant(want);
     // 处理通知点击热启动携带的 pushUrl
     AppAbility.handlePushWant(want);
+    AppAbility.handleSubscribeWant(want);
+  }
+
+  /**
+   * 订阅链接转成 H5 落地页地址暂存（持久化，未登录时登录后再打开），
+   * 再更新 AppStorage['pendingSubscribeLinkTick'] 通知 MessageListTab 消费。
+   */
+  private static handleSubscribeWant(want: Want): void {
+    const pageUrl = WxpSubscribeLinkManager.toPageUrl(want.uri);
+    if (!pageUrl) {
+      return;
+    }
+    WxpSubscribeLinkManager.savePending(pageUrl);
+    AppStorage.setOrCreate<number>('pendingSubscribeLinkTick', Date.now());
   }
 
   /**
@@ -157,6 +177,8 @@ export default class AppAbility extends UIAbility {
     WxpAppDataService.reportHarmonyActiveIfNeeded();
     // App 启动 / 切前台时触发版本升级检测（内部 3 小时节流）
     WxpVersionCheckManager.onAppForeground();
+    // 通知消息列表拉一次最新消息：Push Kit 通知消息由系统展示，App 收不到到达回调，只能回前台时兜底（内部 5 秒节流）
+    emitter.emit({ eventId: WxpPushEventId.APP_FOREGROUND });
   }
 
   /**
